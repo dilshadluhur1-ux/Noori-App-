@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Noori App Pro Fixed</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #004d33; --gold: #ffcc00; --bg: #f4f7f6; --success: #27ae60; --danger: #e74c3c; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Poppins', sans-serif; margin: 0; background: var(--bg); padding-bottom: 80px; overflow-x: hidden; }
+        
+        .header { background: linear-gradient(135deg, #002b1d 0%, #004d33 100%); color: white; padding: 15px; text-align: center; position: sticky; top: 0; z-index: 2000; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+        .logo { font-family: 'Cinzel', serif; font-size: 30px; font-weight: 900; color: var(--gold); margin: 0; cursor: pointer; }
+
+        .nav-bar { position: fixed; bottom: 0; width: 100%; background: white; display: flex; height: 70px; box-shadow: 0 -2px 15px rgba(0,0,0,0.1); z-index: 10000; border-top: 2px solid #eee; }
+        .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; color: #888; cursor: pointer; }
+        .nav-item.active { color: var(--primary); font-weight: bold; }
+
+        .page { display: none; padding: 15px; min-height: 80vh; }
+        .page.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .search-container { padding: 10px; background: #004d33; }
+        #search-input { width: 100%; padding: 12px; border-radius: 25px; border: none; outline: none; }
+        .cat-slider { display: flex; overflow-x: auto; padding: 10px; gap: 10px; background: white; margin-bottom: 10px; }
+        .cat-btn { background: #eee; padding: 8px 15px; border-radius: 20px; border: none; white-space: nowrap; font-size: 13px; cursor: pointer; }
+        .cat-btn.active { background: var(--primary); color: white; }
+
+        .product-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .card { background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); text-align: center; padding-bottom: 10px; }
+        .card img { width: 100%; height: 150px; object-fit: cover; }
+
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 20000; overflow-y: auto; padding: 20px; }
+        .popup-msg { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 30000; justify-content: center; align-items: center; }
+        .msg-content { background: white; width: 85%; padding: 30px; border-radius: 25px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        
+        /* Fixed Full Image Overlay */
+        #full-image-overlay { background: #000 !important; flex-direction: column; align-items: center; justify-content: center; display: none; padding: 0; }
+        #view-full-res { width: 100%; height: auto; max-height: 80vh; object-fit: contain; }
+        .shot-instruction { color: white; background: rgba(255,255,255,0.1); padding: 10px 20px; border-radius: 30px; margin-top: 15px; font-size: 14px; border: 1px dashed var(--gold); }
+
+        input, select, textarea { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 10px; }
+        .btn-main { background: var(--primary); color: white; border: none; padding: 15px; width: 100%; border-radius: 12px; font-weight: bold; cursor: pointer; margin-top: 5px; }
+        .btn-red { background: var(--danger); color: white; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+        .admin-card { background: #fff; padding: 15px; border-radius: 12px; margin-bottom: 15px; border-left: 6px solid var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+
+<div id="full-image-overlay" class="overlay">
+    <div style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; width:100%;">
+        <img id="view-full-res" src="">
+        <div class="shot-instruction">📸 Save karne ke liye screen shot leain</div>
+    </div>
+    <button class="btn-main" style="background:#333; width:90%; margin: 20px auto;" onclick="closeOverlay('full-image-overlay')">Wapas Jain</button>
+</div>
+
+<div id="success-popup" class="popup-msg">
+    <div class="msg-content">
+        <div style="font-size: 60px; color: var(--success); margin-bottom:10px;">✓</div>
+        <h2 id="success-title" style="margin:0; color:var(--primary);">Mubarak!</h2>
+        <p id="success-body" style="margin: 15px 0; color:#555;"></p>
+        <button class="btn-main" onclick="closePopup('success-popup')">Theek Hai</button>
+    </div>
+</div>
+
+<div id="notif-popup" class="popup-msg">
+    <div class="msg-content">
+        <div style="font-size: 40px;">📢</div>
+        <h3 style="margin: 10px 0;">Zaroori Itlaa</h3>
+        <p id="notif-text" style="color: #555;"></p>
+        <button class="btn-main" onclick="closePopup('notif-popup')">Shukriya</button>
+    </div>
+</div>
+
+<div class="header">
+    <h1 class="logo" onclick="adminAccess()">NOORI</h1>
+</div>
+
+<div class="search-container">
+    <input type="text" id="search-input" placeholder="Search products..." onkeyup="searchProducts()">
+</div>
+
+<div id="home-page" class="page active">
+    <div class="cat-slider">
+        <button class="cat-btn active" onclick="filterCat('All', this)">All</button>
+        <button class="cat-btn" onclick="filterCat('Clothes', this)">Clothes</button>
+        <button class="cat-btn" onclick="filterCat('Shoes', this)">Shoes</button>
+        <button class="cat-btn" onclick="filterCat('Electric', this)">Electric</button>
+    </div>
+    <div id="product-list" class="product-grid"></div>
+</div>
+
+<div id="orders-page" class="page">
+    <h3>Order History</h3>
+    <div id="user-orders"></div>
+</div>
+
+<div id="wallet-page" class="page">
+    <div id="auth-ui">
+        <h3>Create Account</h3>
+        <input type="text" id="reg-name" placeholder="Full Name">
+        <input type="number" id="reg-phone" placeholder="Phone Number">
+        <button class="btn-main" onclick="register()">Register Now</button>
+    </div>
+    <div id="wallet-ui" style="display:none;">
+        <div style="background:var(--primary); color:white; padding:25px; border-radius:20px; text-align:center; position:relative;">
+            <p>Available Balance</p>
+            <h1>Rs. <span id="user-balance">0</span></h1>
+            <small id="user-display-name"></small>
+            <button onclick="logout()" style="position:absolute; top:10px; right:10px; background:none; border:1px solid white; color:white; font-size:10px; padding:4px; border-radius:5px;">Logout</button>
+        </div>
+        <div style="margin-top:20px; background:white; padding:15px; border-radius:15px;">
+            <h4>Withdraw Earnings</h4>
+            <select id="wd-method"><option>JazzCash</option><option>EasyPaisa</option><option>Bank</option></select>
+            <input type="number" id="wd-amt" placeholder="Amount">
+            <input type="text" id="wd-acc" placeholder="Account Number">
+            <input type="text" id="wd-name" placeholder="Holder Name">
+            <button class="btn-main" onclick="withdraw()">Bhejein</button>
+        </div>
+    </div>
+</div>
+
+<div id="order-options" class="overlay">
+    <img id="opt-img" style="width:100%; height:300px; object-fit:cover; border-radius:15px;">
+    <button class="btn-main" style="background:#007bff; margin-top:20px;" onclick="zoomImage()">🖼️ Full Image / Screen Shot</button>
+    <button class="btn-main" onclick="showOrderForm()">📝 Fill Order Form</button>
+    <button class="btn-main" style="background:#888;" onclick="closeOverlay('order-options')">Wapas</button>
+</div>
+
+<div id="order-form-page" class="overlay">
+    <h3>Order Details</h3>
+    <div id="bill-summary" style="background:#f9f9f9; padding:15px; border-radius:12px; margin-bottom:10px;"></div>
+    <input type="number" id="ord-profit" placeholder="Your Profit" oninput="updateBill()">
+    <input type="text" id="ord-cname" placeholder="Customer Name">
+    <input type="number" id="ord-cphone" placeholder="Customer Mobile">
+    <textarea id="ord-addr" placeholder="Full Delivery Address" rows="3"></textarea>
+    <button class="btn-main" onclick="placeOrder()">Confirm Order ✓</button>
+    <button class="btn-main" style="background:#888;" onclick="closeOverlay('order-form-page')">Cancel</button>
+</div>
+
+<div id="admin-page" class="overlay">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3>Admin Panel</h3>
+        <button onclick="closeOverlay('admin-page')" style="font-size:25px; border:none; background:none;">✕</button>
+    </div>
+    <div class="admin-card" style="background:#e3f2fd;">
+        <h4>🚚 Set Delivery Fee</h4>
+        <input type="number" id="adm-delivery-input">
+        <button class="btn-main" onclick="updateDeliveryFee()" style="background:#007bff; margin:0;">Set Delivery</button>
+    </div>
+    <div class="admin-card">
+        <h4>📢 Notification</h4>
+        <input type="text" id="adm-notif-msg" placeholder="Message...">
+        <button class="btn-main" onclick="sendNotif()">Send</button>
+        <button class="btn-red" onclick="deleteNotif()">Delete</button>
+    </div>
+    <div class="admin-card">
+        <h4>📦 Add Product</h4>
+        <input type="text" id="p-n" placeholder="Name">
+        <input type="number" id="p-p" placeholder="Price">
+        <input type="text" id="p-i" placeholder="Link">
+        <select id="p-c"><option>Clothes</option><option>Shoes</option><option>Electric</option></select>
+        <button class="btn-main" onclick="addProduct()" style="background:#27ae60;">Upload</button>
+    </div>
+    <h4>Manage Products</h4><div id="adm-manage-products"></div>
+    <h4>Orders</h4><div id="adm-orders"></div>
+    <h4>Withdraws</h4><div id="adm-withdraws"></div>
+</div>
+
+<div class="nav-bar">
+    <div class="nav-item active" id="nav-home" onclick="tab('home-page', 'nav-home')">🏠<span>Home</span></div>
+    <div class="nav-item" id="nav-orders" onclick="tab('orders-page', 'nav-orders')">📦<span>Orders</span></div>
+    <div class="nav-item" id="nav-wallet" onclick="tab('wallet-page', 'nav-wallet')">💰<span>Wallet</span></div>
+</div>
+
+<script>
+const firebaseConfig = {
+    apiKey: "AIzaSyBSQCSS7wllpp8XdCRnFJjAcFSkFLzuTsE",
+    authDomain: "noori-79f60.firebaseapp.com",
+    databaseURL: "https://noori-79f60-default-rtdb.firebaseio.com",
+    projectId: "noori-79f60",
+    storageBucket: "noori-79f60.firebasestorage.app",
+    messagingSenderId: "1021488604698",
+    appId: "1:1021488604698:web:3f11665f9e78f5ae6753a3"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let user = JSON.parse(localStorage.getItem('noori_user')) || null;
+let allProducts = [], deliveryFee = 200, selectedP = null, acCount = 0, currentCat = 'All';
+
+function init() {
+    db.ref('products').on('value', s => { allProducts = []; s.forEach(x => { allProducts.push({...x.val(), id:x.key}); }); renderProducts(); renderAdminProductManager(); });
+    db.ref('delivery_fee').on('value', s => { deliveryFee = s.val() || 200; document.getElementById('adm-delivery-input').value = deliveryFee; });
+    db.ref('broadcast_notif').on('value', s => { if(s.val()){ document.getElementById('notif-text').innerText = s.val(); document.getElementById('notif-popup').style.display = 'flex'; } });
+    db.ref('orders').on('value', s => { renderAdminOrders(s); renderUserOrders(s); });
+    db.ref('withdraws').on('value', s => { renderAdminWithdraws(s); });
+    if(user) setupUserUI();
+}
+
+// Fixed Zoom Function
+function zoomImage() {
+    if(selectedP) {
+        document.getElementById('view-full-res').src = selectedP.img;
+        document.getElementById('full-image-overlay').style.display = 'flex';
+    }
+}
+
+function updateBill() {
+    let p = parseInt(document.getElementById('ord-profit').value) || 0;
+    let total = (selectedP ? selectedP.price : 0) + parseInt(deliveryFee) + p;
+    document.getElementById('bill-summary').innerHTML = `Item: Rs.${selectedP.price} + Delivery: Rs.${deliveryFee} + Profit: Rs.${p}<br><b>Grand Total: Rs.${total}</b>`;
+}
+
+function placeOrder() {
+    let cn = document.getElementById('ord-cname').value, cp = document.getElementById('ord-cphone').value, ad = document.getElementById('ord-addr').value, pr = document.getElementById('ord-profit').value;
+    if(cn && cp && ad) {
+        db.ref('orders').push({ item: selectedP.name, itemImg: selectedP.img, customer: cn, phone: cp, address: ad, profit: parseInt(pr), userId: user.phone, userName: user.name, status: 'Pending', price: selectedP.price, delivery: deliveryFee });
+        closeOverlay('order-form-page');
+        showSuccessPopup("Order Done!", "Aapka order kamyabi se lag gaya hai.");
+    }
+}
+
+// Fixed Withdraw Function with Message
+function withdraw() {
+    let amt = parseInt(document.getElementById('wd-amt').value), bal = parseInt(document.getElementById('user-balance').innerText);
+    let acc = document.getElementById('wd-acc').value, holder = document.getElementById('wd-name').value;
+    if(amt > 0 && amt <= bal && acc && holder) {
+        db.ref('withdraws').push({ amount: amt, method: document.getElementById('wd-method').value, acc: acc, holder: holder, userId: user.phone, name: user.name, status: 'Pending' });
+        db.ref('users/'+user.phone+'/balance').set(bal - amt);
+        showSuccessPopup("Request Bhej Di!", "Aapki withdraw request hamain mil gayi hai, jald paise mil jayenge.");
+    } else {
+        alert("Balance kam hai ya details galat hain!");
+    }
+}
+
+function showSuccessPopup(t, b) {
+    document.getElementById('success-title').innerText = t;
+    document.getElementById('success-body').innerText = b;
+    document.getElementById('success-popup').style.display = 'flex';
+}
+
+function renderProducts() {
+    let list = currentCat === 'All' ? allProducts : allProducts.filter(p => p.cat === currentCat);
+    document.getElementById('product-list').innerHTML = list.map(p => `<div class="card"><img src="${p.img}"><div style="padding:10px;"><b>${p.name}</b><br><span style="color:green;">Rs.${p.price}</span><br><button class="btn-main" style="padding:5px; font-size:12px;" onclick="openOrderOptions('${p.name}', ${p.price}, '${p.img}')">Order Now</button></div></div>`).join('');
+}
+
+function openOrderOptions(name, price, img) { selectedP = {name, price, img}; document.getElementById('opt-img').src = img; document.getElementById('order-options').style.display = 'block'; }
+function showOrderForm() { if(!user) return alert("Pehle Wallet Register karein!"); closeOverlay('order-options'); document.getElementById('order-form-page').style.display = 'block'; updateBill(); }
+function closeOverlay(id) { document.getElementById(id).style.display = 'none'; }
+function closePopup(id) { document.getElementById(id).style.display = 'none'; }
+function setupUserUI() { document.getElementById('auth-ui').style.display='none'; document.getElementById('wallet-ui').style.display='block'; document.getElementById('user-display-name').innerText=user.name; db.ref('users/'+user.phone+'/balance').on('value', s => { document.getElementById('user-balance').innerText=s.val()||0; }); }
+function register() { let n = document.getElementById('reg-name').value, p = document.getElementById('reg-phone').value; if(n && p) { user = {name:n, phone:p}; localStorage.setItem('noori_user', JSON.stringify(user)); location.reload(); } }
+function logout() { localStorage.removeItem('noori_user'); location.reload(); }
+function adminAccess() { acCount++; if(acCount===5) { if(prompt("PIN?")==="478542502") document.getElementById('admin-page').style.display='block'; acCount=0; } }
+function renderAdminOrders(snap) { let h = ""; snap.forEach(x => { let o = x.val(); if(o.status === 'Pending') h += `<div class="admin-card"><b>${o.item}</b><br>Customer: ${o.customer}<br>Phone: ${o.phone}<br>Address: ${o.address}<br>Profit: ${o.profit}<br><button class="btn-main" onclick="approveOrder('${x.key}', ${o.profit}, '${o.userId}')">Approve ✓</button></div>`; }); document.getElementById('adm-orders').innerHTML = h || "No Orders"; }
+function renderAdminWithdraws(snap) { let h = ""; snap.forEach(x => { let w = x.val(); if(w.status === 'Pending') h += `<div class="admin-card"><b>Rs.${w.amount}</b> (${w.method})<br>Acc: ${w.acc}<br>Name: ${w.holder}<br><button class="btn-main" onclick="db.ref('withdraws/${x.key}').update({status:'Paid'})">Mark Paid</button></div>`; }); document.getElementById('adm-withdraws').innerHTML = h || "No requests"; }
+function renderAdminProductManager() { let h = ""; allProducts.forEach(p => { h += `<div style="display:flex; justify-content:space-between; background:#eee; padding:8px; margin-bottom:5px; border-radius:5px;"><span>${p.name}</span><button class="btn-red" onclick="deleteProduct('${p.id}')">Delete</button></div>`; }); document.getElementById('adm-manage-products').innerHTML = h; }
+function deleteProduct(id) { if(confirm("Delete?")) db.ref('products/'+id).remove(); }
+function sendNotif() { let m = document.getElementById('adm-notif-msg').value; if(m) db.ref('broadcast_notif').set(m); }
+function deleteNotif() { db.ref('broadcast_notif').remove(); }
+function approveOrder(id, p, uid) { db.ref('orders/'+id).update({status:'Approved'}); db.ref('users/'+uid+'/balance').transaction(c => (c||0) + p); }
+function searchProducts() { let q = document.getElementById('search-input').value.toLowerCase(); let f = allProducts.filter(p=>p.name.toLowerCase().includes(q)); document.getElementById('product-list').innerHTML = f.map(p => `<div class="card"><img src="${p.img}"><b>${p.name}</b><br>Rs.${p.price}<br><button class="btn-main" onclick="openOrderOptions('${p.name}', ${p.price}, '${p.img}')">Order Now</button></div>`).join(''); }
+function renderUserOrders(snap) { if(!user) return; let h = ""; snap.forEach(x => { let o = x.val(); if(o.userId === user.phone) h += `<div class="admin-card"><b>${o.item}</b><br>Status: ${o.status}</div>`; }); document.getElementById('user-orders').innerHTML = h; }
+function filterCat(cat, btn) { currentCat = cat; document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); renderProducts(); }
+function tab(id, navId) { document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); document.getElementById(id).classList.add('active'); document.getElementById(navId).classList.add('active'); }
+function updateDeliveryFee() { let fee = document.getElementById('adm-delivery-input').value; if(fee) { db.ref('delivery_fee').set(parseInt(fee)); alert("Updated!"); } }
+function addProduct() { let n = document.getElementById('p-n').value, p = document.getElementById('p-p').value, i = document.getElementById('p-i').value, c = document.getElementById('p-c').value; if(n && p && i) { db.ref('products').push({name:n, price:parseInt(p), img:i, cat:c}); alert("Added!"); } }
+
+init();
+</script>
+</body>
+</html>
